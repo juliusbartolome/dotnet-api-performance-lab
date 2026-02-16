@@ -1,0 +1,57 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: perf-lab-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: ${SA_PASSWORD:-Your_strong_password123!}
+      MSSQL_PID: "Developer"
+    ports:
+      - "1433:1433"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $$SA_PASSWORD -Q 'SELECT 1' -C"]
+      interval: 10s
+      timeout: 5s
+      retries: 25
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+
+  redis:
+    image: redis:7-alpine
+    container_name: perf-lab-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: perf-lab-api
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ConnectionStrings__SqlServer: Server=sqlserver,1433;Database=${SQL_DATABASE:-DotNetPerfLab};User Id=sa;Password=${SA_PASSWORD:-Your_strong_password123!};TrustServerCertificate=true;Encrypt=false;
+      ConnectionStrings__Redis: redis:6379,abortConnect=false
+      Seed__Enabled: ${SEED_ENABLED:-false}
+      Seed__Customers: ${SEED_CUSTOMERS:-50000}
+      Seed__Orders: ${SEED_ORDERS:-200000}
+      Seed__OrderItemsPerOrder: ${SEED_ORDER_ITEMS_PER_ORDER:-4}
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 25
+
+volumes:
+  sqlserver_data:

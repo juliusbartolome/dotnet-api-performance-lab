@@ -1,0 +1,10 @@
+@baseUrl = http://localhost:8080
+
+### Health
+GET {{baseUrl}}/health
+
+### Baseline Order
+GET {{baseUrl}}/api/v1/baseline/orders/1
+
+### Optimized Order
+GET {{baseUrl}}/api/v1/optimized/orders/1

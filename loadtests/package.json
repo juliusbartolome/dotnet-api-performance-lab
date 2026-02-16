@@ -1,0 +1,8 @@
+{
+  "name": "dotnet-api-performance-lab-loadtests",
+  "private": true,
+  "scripts": {
+    "smoke": "k6 run --summary-trend-stats=avg,med,p(90),p(95),p(99),min,max k6/smoke.test.js",
+    "load": "k6 run --summary-trend-stats=avg,med,p(90),p(95),p(99),min,max k6/load.test.js"
+  }
+}
