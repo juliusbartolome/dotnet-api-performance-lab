@@ -42,9 +42,14 @@ public sealed class DataSeeder(
         await dbContext.Database.ExecuteSqlRawAsync("DBCC CHECKIDENT ('[Customers]', RESEED, 0)", cancellationToken);
 
         var customersSql = $"""
-            ;WITH nums AS (
+            ;WITH
+            e1(n) AS (SELECT 1 FROM (VALUES (0),(0),(0),(0),(0),(0),(0),(0),(0),(0)) AS v(n)),
+            e2(n) AS (SELECT 1 FROM e1 a CROSS JOIN e1 b),
+            e4(n) AS (SELECT 1 FROM e2 a CROSS JOIN e2 b),
+            e6(n) AS (SELECT 1 FROM e4 a CROSS JOIN e2 b),
+            nums AS (
                 SELECT TOP ({customers}) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n
-                FROM sys.all_objects a CROSS JOIN sys.all_objects b
+                FROM e6
             )
             INSERT INTO [Customers] ([Name], [Email], [Region])
             SELECT
@@ -56,17 +61,32 @@ public sealed class DataSeeder(
         await dbContext.Database.ExecuteSqlRawAsync(customersSql, cancellationToken);
 
         var ordersSql = $"""
-            ;WITH nums AS (
+            ;WITH
+            e1(n) AS (SELECT 1 FROM (VALUES (0),(0),(0),(0),(0),(0),(0),(0),(0),(0)) AS v(n)),
+            e2(n) AS (SELECT 1 FROM e1 a CROSS JOIN e1 b),
+            e4(n) AS (SELECT 1 FROM e2 a CROSS JOIN e2 b),
+            e6(n) AS (SELECT 1 FROM e4 a CROSS JOIN e2 b),
+            nums AS (
                 SELECT TOP ({orders}) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n
-                FROM sys.all_objects a CROSS JOIN sys.all_objects b
+                FROM e6
+            ),
+            customer_pool AS (
+                SELECT [Id], ROW_NUMBER() OVER (ORDER BY [Id]) AS rn
+                FROM [Customers]
+            ),
+            customer_count AS (
+                SELECT COUNT(1) AS c FROM customer_pool
             )
             INSERT INTO [Orders] ([CustomerId], [Status], [CreatedAt], [TotalAmount])
             SELECT
-                ((n - 1) % {customers}) + 1,
-                CHOOSE(((n - 1) % 5) + 1, 'Pending', 'Processing', 'Paid', 'Shipped', 'Cancelled'),
-                DATEADD(MINUTE, n, '2024-01-01T00:00:00Z'),
+                cp.[Id],
+                CHOOSE(((nums.n - 1) % 5) + 1, 'Pending', 'Processing', 'Paid', 'Shipped', 'Cancelled'),
+                DATEADD(MINUTE, nums.n, '2024-01-01T00:00:00Z'),
                 CAST(0 AS DECIMAL(18,2))
-            FROM nums;
+            FROM nums
+            CROSS JOIN customer_count cc
+            INNER JOIN customer_pool cp
+                ON cp.rn = ((nums.n - 1) % cc.c) + 1;
             """;
         await dbContext.Database.ExecuteSqlRawAsync(ordersSql, cancellationToken);
 
@@ -80,7 +100,8 @@ public sealed class DataSeeder(
             FROM [Orders] o
             CROSS APPLY (
                 SELECT TOP ({orderItemsPerOrder}) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS [n]
-                FROM sys.all_objects
+                FROM (VALUES (0),(0),(0),(0),(0),(0),(0),(0),(0),(0)) a(n)
+                CROSS JOIN (VALUES (0),(0),(0),(0),(0),(0),(0),(0),(0),(0)) b(n)
             ) v;
             """;
         await dbContext.Database.ExecuteSqlRawAsync(orderItemsSql, cancellationToken);

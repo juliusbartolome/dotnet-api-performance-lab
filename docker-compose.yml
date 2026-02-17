@@ -45,6 +45,9 @@ services:
       Seed__Customers: ${SEED_CUSTOMERS:-50000}
       Seed__Orders: ${SEED_ORDERS:-200000}
       Seed__OrderItemsPerOrder: ${SEED_ORDER_ITEMS_PER_ORDER:-4}
+      RateLimiting__PermitLimit: ${RateLimiting__PermitLimit:-250}
+      RateLimiting__WindowSeconds: ${RateLimiting__WindowSeconds:-60}
+      RateLimiting__QueueLimit: ${RateLimiting__QueueLimit:-0}
     ports:
       - "8080:8080"
     healthcheck:

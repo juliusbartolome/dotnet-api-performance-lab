@@ -4,6 +4,8 @@ import { check, sleep } from 'k6';
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 const FROM = __ENV.FROM || '2024-01-02';
 const TO = __ENV.TO || '2024-02-10';
+const MAX_ORDER_ID = Number(__ENV.MAX_ORDER_ID || 200000);
+const MAX_CUSTOMER_ID = Number(__ENV.MAX_CUSTOMER_ID || 50000);
 
 export const options = {
   scenarios: {
@@ -29,11 +31,11 @@ export const options = {
 };
 
 function randomOrderId() {
-  return 1 + Math.floor(Math.random() * 200000);
+  return 1 + Math.floor(Math.random() * MAX_ORDER_ID);
 }
 
 function randomCustomerId() {
-  return 1 + Math.floor(Math.random() * 50000);
+  return 1 + Math.floor(Math.random() * MAX_CUSTOMER_ID);
 }
 
 function exercise(mode) {

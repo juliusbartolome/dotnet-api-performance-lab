@@ -30,27 +30,56 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Start stack
-        run: docker compose up -d --build
+      - name: Start dependencies
+        run: docker compose up -d --build sqlserver redis
+
+      - name: Build API image
+        run: docker compose build --no-cache api
+
+      - name: Seed database
+        env:
+          SEED_ENABLED: "true"
+          SEED_CUSTOMERS: "5000"
+          SEED_ORDERS: "25000"
+          SEED_ORDER_ITEMS_PER_ORDER: "2"
+        run: docker compose run --rm --build api --seed
+
+      - name: Start API
+        env:
+          SEED_ENABLED: "false"
+          RateLimiting__PermitLimit: "10000"
+          RateLimiting__WindowSeconds: "60"
+          RateLimiting__QueueLimit: "0"
+        run: docker compose up -d --build api
 
       - name: Wait for API health
         run: |
-          for i in {1..60}; do
+          for i in {1..30}; do
             if curl -sf http://localhost:8080/health > /dev/null; then
               echo "API is healthy"
               exit 0
             fi
+            echo "[$i/30] waiting for API health..."
             sleep 5
           done
           echo "API did not become healthy in time"
           docker compose logs api
+          docker compose logs sqlserver
           exit 1
+
+      - name: Sanity check API endpoints
+        run: |
+          set -euo pipefail
+
+          curl -sSf http://localhost:8080/api/v1/optimized/orders/3 > /dev/null
+          curl -sSf "http://localhost:8080/api/v1/optimized/orders/search?status=Paid&region=APAC&page=1&pageSize=5" > /dev/null
+          curl -sSf "http://localhost:8080/api/v1/baseline/orders/search?status=Paid&region=NA&page=1&pageSize=5" > /dev/null
 
       - name: Setup k6
         uses: grafana/setup-k6-action@v1
 
       - name: Run smoke test
-        run: k6 run --summary-trend-stats="avg,med,p(90),p(95),p(99),min,max" -e BASE_URL=http://localhost:8080 loadtests/k6/smoke.test.js
+        run: k6 run --summary-trend-stats="avg,med,p(90),p(95),p(99),min,max" -e BASE_URL=http://localhost:8080 -e MAX_ORDER_ID=25000 -e MAX_CUSTOMER_ID=5000 loadtests/k6/smoke.test.js
 
       - name: Stack logs on failure
         if: failure()
