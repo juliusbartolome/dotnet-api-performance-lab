@@ -44,6 +44,8 @@ A portfolio repository that demonstrates realistic .NET API performance diagnosi
       +-------------+                       +---------------+
 ```
 
+Detailed walkthrough: `docs/architecture-baseline-vs-optimized.md`
+
 ## API endpoints (both modes)
 - `GET /api/v1/{mode}/orders/{id}`
 - `GET /api/v1/{mode}/orders/search?status=&region=&from=&to=&minTotal=&maxTotal=&q=&page=&pageSize=`
